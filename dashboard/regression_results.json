@@ -1,0 +1,62 @@
+{
+  "source": "Power Prediction ZIP: six model notebook outputs and README.md",
+  "target": "power_output",
+  "primary_metric": "RMSE",
+  "reported_split": "80/20 random split, random_state=42",
+  "models": [
+    {
+      "model": "Random Forest",
+      "mae": 4127,
+      "rmse": 8676,
+      "r2": 0.994,
+      "train_rmse": 7863,
+      "parameters": "n_estimators=50, max_depth=12, n_jobs=-1"
+    },
+    {
+      "model": "Decision Tree",
+      "mae": 4273,
+      "rmse": 9424,
+      "r2": 0.993,
+      "train_rmse": 8451,
+      "parameters": "max_depth=12"
+    },
+    {
+      "model": "Gradient Boosting",
+      "mae": 4471,
+      "rmse": 9965,
+      "r2": 0.992,
+      "train_rmse": 9573,
+      "parameters": "n_estimators=100, max_depth=5, learning_rate=0.1, subsample=0.8"
+    },
+    {
+      "model": "Ridge Regression",
+      "mae": 31819,
+      "rmse": 43446,
+      "r2": 0.854,
+      "train_rmse": 43064.4,
+      "parameters": "alpha=1.0"
+    },
+    {
+      "model": "Linear Regression",
+      "mae": 31819,
+      "rmse": 43446,
+      "r2": 0.854,
+      "train_rmse": 43064.4,
+      "parameters": "default (baseline)"
+    },
+    {
+      "model": "Lasso Regression",
+      "mae": 31819,
+      "rmse": 43446,
+      "r2": 0.854,
+      "train_rmse": 43064.41,
+      "parameters": "alpha=1.0"
+    }
+  ],
+  "train_rmse_calculation": {
+    "method": "Reproduced from supplied cleaned SCADA CSV, using each original regression notebook feature engineering and 80/20 random_state=42 split, StandardScaler on the six named numerical columns fit on train only, and original estimators/settings.",
+    "source": "Calculated on 2026-11-27; not values printed in the original notebooks.",
+    "precision": "Values rounded to 2 decimal places.",
+    "note": "Lasso(alpha=1.0) emitted sklearn ConvergenceWarning at default max_iter; model settings were not modified."
+  }
+}

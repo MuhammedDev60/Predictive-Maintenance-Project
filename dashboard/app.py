@@ -1,9 +1,11 @@
-"""Wind turbine SCADA monitoring dashboard.
+"""Wind turbine SCADA monitoring dashboard and reported regression results.
 
-Input: data/processed/scada_clean.csv, created by Data.ipynb cell 17.
+Input: data/processed/scada_clean.csv, prepared by the team.
+Model comparison: dashboard/regression_results.json (reported notebook outputs).
 Run from the project root: python dashboard/app.py
 """
 from pathlib import Path
+import json
 
 import numpy as np
 import pandas as pd
@@ -39,6 +41,47 @@ def load_data(path: Path) -> pd.DataFrame:
         raise ValueError("time_stamp contains invalid or missing dates.")
     df["status_name"] = df["status_type_id"].map(STATUS_NAMES).fillna("Unknown")
     return df
+
+
+
+# Regression metrics are recorded outputs from the team's notebooks, not
+# predictions calculated by this dashboard. They do not change with SCADA filters.
+REGRESSION_PATH = Path(__file__).resolve().parent / "regression_results.json"
+with REGRESSION_PATH.open(encoding="utf-8") as results_file:
+    regression_report = json.load(results_file)
+regression_models = pd.DataFrame(regression_report["models"])
+
+# Helps confirm the running app is using the updated dashboard files.
+print(f"Dashboard loaded: {Path(__file__).resolve()}")
+print(f"Regression results loaded: {REGRESSION_PATH}")
+
+
+def regression_comparison_chart():
+    order = regression_models.sort_values("rmse")["model"].tolist()
+    fig = px.bar(
+        regression_models, x="model", y="rmse", color="model",
+        category_orders={"model": order},
+        title="Test RMSE by regression model (lower is better)",
+        labels={"model": "Model", "rmse": "Test RMSE (Watts)"},
+        text="rmse",
+    )
+    fig.update_traces(texttemplate="%{text:,.0f}", textposition="outside")
+    fig.update_layout(showlegend=False, xaxis_tickangle=-25, margin={"b": 100})
+    return fig
+
+
+def regression_table():
+    header = html.Tr([html.Th(x, style={"textAlign": "left", "padding": "8px"}) for x in
+                      ["Model", "MAE (W)", "RMSE (W)", "R²", "Train RMSE (W)"]])
+    body = []
+    for row in regression_models.itertuples():
+        values = [row.model, f"{row.mae:,}", f"{row.rmse:,}", f"{row.r2:.3f}",
+                  f"{row.train_rmse:,.2f}" if pd.notna(row.train_rmse) and row.model in {"Linear Regression", "Ridge Regression", "Lasso Regression"} else (f"{row.train_rmse:,.0f}" if pd.notna(row.train_rmse) else "Not reported")]
+        body.append(html.Tr([html.Td(v, style={"padding": "8px", "borderBottom": "1px solid #dfe7ea"})
+                             for v in values]))
+    return html.Table([html.Thead(header), html.Tbody(body)], style={
+        "width": "100%", "borderCollapse": "collapse", "fontSize": "14px"
+    })
 
 
 data = load_data(DATA_PATH)
@@ -120,6 +163,33 @@ app.layout = html.Div([
         "KPIs summarize filtered SCADA rows, not unique failure events or energy generated. "
         "Measurement units are not assumed because the notebook's data dictionary does not specify them.",
         style={"fontSize": "12px", "color": "#52636d"},
+    ),
+    html.H2("Power Output Prediction — Regression Model Comparison",
+            style={"marginTop": "35px"}),
+    html.P(
+        "Test results are reported in the six regression notebooks; Train RMSE for Linear, "
+        "Ridge and Lasso was calculated from the supplied SCADA CSV using the original "
+        "notebook methods (80/20 random train/test split, random_state=42). "
+        "These evaluation metrics are fixed and are NOT recalculated "
+        "when dashboard filters change.",
+    ),
+    html.Div([
+        html.Div([html.Div("Selected model (lowest test RMSE)"), html.H3("Random Forest")], style=CARD),
+        html.Div([html.Div("Best test RMSE (W)"), html.H3("8,676")], style=CARD),
+        html.Div([html.Div("Best test R²"), html.H3("0.994")], style=CARD),
+    ], style={"display": "flex", "flexWrap": "wrap", "gap": "12px", "marginBottom": "16px"}),
+    dcc.Graph(id="regression-rmse-chart", figure=regression_comparison_chart()),
+    html.H3("Regression Model Comparison Table"),
+    html.P("Train RMSE values updated for all 6 models.",
+           style={"color": "#146c43", "fontWeight": "600"}),
+    html.Div(regression_table(), style={"overflowX": "auto", "backgroundColor": "white",
+                                        "padding": "12px", "borderRadius": "10px"}),
+    html.P(
+        "Random Forest has the lowest reported test RMSE (8,676 W), versus "
+        "43,446 W for the Linear Regression baseline. Feature-importance and "
+        "individual prediction plots require saved model or prediction artifacts "
+        "that were not included in the supplied regression ZIP.",
+        style={"fontSize": "13px", "color": "#52636d", "marginTop": "12px"},
     ),
 ], style={
     "backgroundColor": "#f2f6f7", "padding": "24px", "minHeight": "100vh",
