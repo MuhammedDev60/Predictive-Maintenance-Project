@@ -1,0 +1,13 @@
+Column,Data_Type,Description
+id,int64,Row ID
+event_id,int64,Event ID
+asset_id,int64,Turbine Asset ID
+time_stamp,object,Reading Timestamp
+train_test,object,Train or Prediction Split
+status_type_id,int64,Turbine Status ID
+wind_speed,float64,Wind Speed
+ambient_temp,float64,Ambient Temperature
+wind_direction,float64,Wind Direction
+gearbox_temp,float64,Gearbox Temperature
+nacelle_temp,float64,Nacelle Temperature
+power_output,float64,Power Output
