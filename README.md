@@ -1,4 +1,4 @@
-# Predictive-Maintenance-Project
+# Predictive Power & Maintenance for Wind Turbines
 Data: https://www.kaggle.com/datasets/azizkasimov/wind-turbine-scada-data-for-early-fault-detection/data
 
 ```
@@ -15,32 +15,33 @@ Omar Abou Shady
 ```text
 Predictive-Maintenance-Project/
 ├── dashboard/
-│   ├── app.py                      # Plotly/Dash monitoring dashboard + live power predictor
-│   ├── regression_results.json     # Benchmark metrics for the 6 regression models
-│   ├── classification_results.json # Benchmark metrics for the 8 fault-detection models
-│   └── requirements-dashboard.txt
+│   ├── app.py                         # Plotly/Dash monitoring dashboard + live power predictor
+│   ├── regression_results.json        # Benchmark metrics for the 6 regression models
+│   ├── classification_results.json    # Benchmark metrics for the 8 fault-detection models
+│   ├── requirements-dashboard.txt
+│   └── README.md
 ├── data/
-│   ├── raw/                        # scada.csv, events.csv, features.csv
-│   ├── processed/                  # scada_clean.csv, events_clean.csv, features_clean.csv, dic.csv
+│   ├── raw/                           # scada.csv, events.csv, features.csv
+│   ├── processed/                     # scada_clean.csv, events_clean.csv, features_clean.csv, dic.csv
 │   └── data_dictionary.md
-├── docs/                           # planning/, requirements/, design/, final/
+├── docs/
+│   ├── planning/                      # proposal, project_plan_and_roles, risks_and_kpis, literature_review
+│   ├── requirements/                  # requirements.md
+│   ├── design/                        # database_design.md
+│   └── final/                         # final_report, technical_documentation, user_manual
 ├── notebooks/
-│   ├── 01_data_preparation/        # Data.ipynb, Feature_Encoding_Scaling.ipynb
-│   ├── 02_eda/                     # Statistical_EDA, Analysis_and_Visualization, 5_Key_Insights
+│   ├── 01_data_preparation/           # Data.ipynb, Feature_Encoding_Scaling.ipynb
+│   ├── 02_eda/                        # Statistical_EDA, Analysis_and_Visualization, 5_Key_Insights
 │   └── 03_models/
-│       ├── Power_Prediction/       # 6 regression notebooks
-│       ├── Regression_Comparison/  # Comparison of all 6 regression models
-│       ├── Fault_Classification/   # 8 fault-detection notebooks (XGBoost, LightGBM, CatBoost, RF, DT, NN, LR)
+│       ├── Power_Prediction/          # 6 regression notebooks
+│       ├── Regression_Comparison/     # Comparison of all 6 regression models
+│       ├── Fault_Classification/      # 8 fault-detection notebooks
 │       └── Classification_Comparison/ # Comparison of all 8 models + Top 5 charts
-├── presentation/
-│   ├── Predictive_Maintenance_Final_v2.pptx
-│   └── Predictive_Maintenance_Final_v2.pdf
 ├── sql/
-│   ├── schema.sql                  # 4 SQLite tables + indexes + 3 views
-│   ├── analysis_queries.sql        # 12 SQL analysis queries
-│   └── wind_turbine.sqlite         # Pre-built SQLite database
+│   ├── schema.sql                     # 4 SQLite tables + 3 indexes + 3 views
+│   └── analysis_queries.sql           # 12 SQL analysis queries
 ├── src/
-│   └── Full_Notebook.ipynb         # Full pipeline (cleaning -> EDA -> regression -> classification)
+│   └── Full_Notebook.ipynb            # Full pipeline (cleaning -> EDA -> regression -> classification)
 ├── README.md
 └── requirements.txt
 ```

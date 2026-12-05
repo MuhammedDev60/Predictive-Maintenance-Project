@@ -1,7 +1,7 @@
 # Final Project Report
 
 ## 1. Project Summary
-Our graduation project is a predictive maintenance system for wind turbines using real SCADA sensor data from **Wind Farm A** (1,196,747 rows, 5 turbines, 22 events over 10 years).
+Our graduation project is a **Predictive Power & Maintenance** system for wind turbines using real SCADA sensor data from **Wind Farm A** (1,196,747 rows, 5 turbines, 22 events over 10 years).
 
 We covered the full data science workflow we learned in DEPI:
 - Cleaned and merged 22 raw CSV files and loaded them into a 4-table SQLite database.

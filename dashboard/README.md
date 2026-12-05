@@ -1,4 +1,4 @@
-# Wind Turbine Performance Monitoring Dashboard
+# Wind Turbine Predictive Power & Maintenance Dashboard
 
 A Plotly/Dash dashboard for exploring the team's **cleaned Wind Farm A SCADA data**. This is Mossab's dashboard component of the graduation project. It uses the existing cleaned dataset and **does not** re-run preprocessing, train a model, or modify the database.
 

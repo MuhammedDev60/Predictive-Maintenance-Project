@@ -1,4 +1,4 @@
-# Project Proposal - Wind Turbine Predictive Maintenance
+# Project Proposal - Wind Turbine Predictive Power & Maintenance
 
 ## Project Idea
 Wind turbines generate a lot of sensor data every 10 minutes (wind speed, temperatures, power output, status). When a part starts failing, like a gearbox overheating or a turbine dropping into downtime, catching it late costs a lot of money and stops power generation.

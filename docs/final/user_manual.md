@@ -1,4 +1,4 @@
-# User Manual - Wind Turbine Predictive Maintenance
+# User Manual - Wind Turbine Predictive Power & Maintenance
 
 This guide explains how to set up and run the project notebooks (on Google Colab or your own computer) and how to launch the interactive Dash dashboard.
 

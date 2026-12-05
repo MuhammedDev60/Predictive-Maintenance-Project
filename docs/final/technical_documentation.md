@@ -18,10 +18,7 @@ Predictive-Maintenance-Project/
 │       ├── Regression_Comparison/       # 6-model regression comparison notebook
 │       ├── Fault_Classification/        # 8 full-dataset classification notebooks (XGBoost, LightGBM, CatBoost, RF, DT, NN, LR)
 │       └── Classification_Comparison/   # 8-model & Top-5 classification comparison notebook
-├── presentation/
-│   ├── Predictive_Maintenance_Final_v2.pptx
-│   └── Predictive_Maintenance_Final_v2.pdf
-├── sql/                                 # SQLite schema and analysis queries
+├── sql/                                 # schema.sql & analysis_queries.sql
 ├── dashboard/
 │   ├── app.py                           # Plotly/Dash app + live power predictor
 │   ├── regression_results.json          # Regression benchmark numbers (6 models)
