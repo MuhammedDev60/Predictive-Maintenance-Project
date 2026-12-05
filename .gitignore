@@ -17,6 +17,9 @@ data/processed/*.sqlite
 models/*.joblib
 models/*.pkl
 
+# Presentation drafts (submitted separately via Drive)
+presentation/
+
 # IDE & OS
 .vscode/
 .idea/
