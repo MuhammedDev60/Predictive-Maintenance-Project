@@ -1,4 +1,4 @@
-# Predictive-Maintenance-Project
+# Predictive Power & Maintenance for Wind Turbines
 Data: https://www.kaggle.com/datasets/azizkasimov/wind-turbine-scada-data-for-early-fault-detection/data
 
 ```
@@ -9,32 +9,41 @@ Mustafa Magdy
 Youmna Ashraf
 Omar Abou Shady
 ```
+
 ## Project Structure
 
 ```text
 Predictive-Maintenance-Project/
-├── data/
-│   ├── raw/                        # scada.csv, events.csv, features.csv
-│   ├── processed/                  # scada_clean.csv, events_clean.csv, features_clean.csv, dic.csv
-│   └── data_dictionary.md
-├── sql/
-│   ├── schema.sql                  # 4 SQLite tables + indexes + 3 views
-│   ├── analysis_queries.sql        # 12 SQL analysis queries
-│   └── wind_turbine.sqlite         # Pre-built SQLite database
-├── notebooks/
-│   ├── 01_data_preparation/        # Data.ipynb, Feature_Encoding_Scaling.ipynb
-│   ├── 02_eda/                     # Statistical_EDA, Analysis_and_Visualization, 5_Key_Insights
-│   └── 03_models/
-│       ├── Power_Prediction/       # 6 regression notebooks
-│       ├── Regression_Comparison/  # Comparison of all 6 regression models
-│       └── Models_Classification/  # Logistic Regression, Decision Tree, Random Forest + comparison
-├── src/
-│   └── Full_Notebook.ipynb         # Full pipeline (cleaning -> EDA -> regression -> classification)
 ├── dashboard/
-│   ├── app.py                      # Plotly/Dash monitoring dashboard
-│   ├── regression_results.json     # Benchmark metrics for the 6 regression models
-│   └── requirements-dashboard.txt
-└── docs/                           # Planning, literature review, and final docs
+│   ├── app.py                         # Plotly/Dash monitoring dashboard + live power predictor
+│   ├── regression_results.json        # Benchmark metrics for the 6 regression models
+│   ├── classification_results.json    # Benchmark metrics for the 8 fault-detection models
+│   ├── requirements-dashboard.txt
+│   └── README.md
+├── data/
+│   ├── raw/                           # scada.csv, events.csv, features.csv
+│   ├── processed/                     # scada_clean.csv, events_clean.csv, features_clean.csv, dic.csv
+│   └── data_dictionary.md
+├── docs/
+│   ├── planning/                      # proposal, project_plan_and_roles, risks_and_kpis, literature_review
+│   ├── requirements/                  # requirements.md
+│   ├── design/                        # database_design.md
+│   └── final/                         # final_report, technical_documentation, user_manual
+├── notebooks/
+│   ├── 01_data_preparation/           # Data.ipynb, Feature_Encoding_Scaling.ipynb
+│   ├── 02_eda/                        # Statistical_EDA, Analysis_and_Visualization, 5_Key_Insights
+│   └── 03_models/
+│       ├── Power_Prediction/          # 6 regression notebooks
+│       ├── Regression_Comparison/     # Comparison of all 6 regression models
+│       ├── Fault_Classification/      # 8 fault-detection notebooks
+│       └── Classification_Comparison/ # Comparison of all 8 models + Top 5 charts
+├── sql/
+│   ├── schema.sql                     # 4 SQLite tables + 3 indexes + 3 views
+│   └── analysis_queries.sql           # 12 SQL analysis queries
+├── src/
+│   └── Full_Notebook.ipynb            # Full pipeline (cleaning -> EDA -> regression -> classification)
+├── README.md
+└── requirements.txt
 ```
 
 ---
@@ -53,6 +62,9 @@ Tested with the following versions:
 | `pandas` | `3.1.1` | `>=2.0,<3` (or `3.x`) | Notebooks & Dashboard |
 | `numpy` | `2.4.6` | — | Notebooks & Dashboard |
 | `scikit-learn` | `1.9.1` | `>=1.3,<2` | Regression & Classification Models |
+| `xgboost` | `3.x` | — | Best Fault Detection Model (`0.843` Test F1) |
+| `lightgbm` / `catboost` | Latest | — | Gradient Boosting Fault Detection Benchmarks |
+| `tensorflow` (Keras) | Colab | — | Neural Network Fault Detection Benchmark |
 | `matplotlib` | `3.11.2` | — | Notebooks (EDA & model charts) |
 | `seaborn` | `0.13.2` | — | Notebooks (boxplots, heatmaps, barplots) |
 | `plotly` | `7.2.0` | `>=5.0,<7` (or `7.x`) | Interactive Dashboard |
@@ -81,10 +93,11 @@ Tested with the following versions:
    .\.venv\Scripts\Activate.ps1
    ```
    *(macOS / Linux: `python3 -m venv .venv && source .venv/bin/activate`)*
-3. Install the required Python libraries:
+3. Install all required Python libraries:
    ```bash
-   pip install pandas numpy matplotlib seaborn scikit-learn jupyter
+   pip install -r requirements.txt
    ```
+   *(Or for the dashboard only: `pip install -r dashboard/requirements-dashboard.txt`)*
 4. Open Jupyter Notebook or VS Code and run `src/Full_Notebook.ipynb` from top to bottom.
 
 ---
@@ -113,7 +126,8 @@ The dashboard runs locally using Plotly and Dash and reads `data/processed/scada
 ## 4. How to Use the Dashboard
 
 - **Filters:** Pick one or more turbines (`0`, `10`, `11`, `13`, `21`), a date range, operating statuses (`Normal`, `Service`, `Downtime`, `Other`), and data splits (`train`, `prediction`) to filter the charts and KPI cards.
-- **Charts:** Explore the Power Output trend, Average Power by Turbine, Status Distribution, Power by Wind Speed Band, and the 6-model Regression comparison.
+- **Charts:** Explore the Power Output trend, Average Power by Turbine, Status Distribution, Power by Wind Speed Band, the **6-model Regression comparison** (Random Forest best at `R² = 0.994`, `RMSE = 8,676 W`), and the **8-model / Top-5 Fault Detection Classification comparison** (XGBoost `600t, d12, w5` best at `Test F1 = 0.843`, `88.6%` recall, `80.3%` precision).
+- **Live Power Output Predictor:** Enter sensor readings or click **Randomize Real Sample** to compare the Random Forest power prediction against actual SCADA output.
 
 ---
 

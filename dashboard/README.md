@@ -1,4 +1,4 @@
-# Wind Turbine Performance Monitoring Dashboard
+# Wind Turbine Predictive Power & Maintenance Dashboard
 
 A Plotly/Dash dashboard for exploring the team's **cleaned Wind Farm A SCADA data**. This is Mossab's dashboard component of the graduation project. It uses the existing cleaned dataset and **does not** re-run preprocessing, train a model, or modify the database.
 
@@ -15,6 +15,7 @@ Graduation_Project/
     ├── app.py
     ├── requirements-dashboard.txt
     ├── regression_results.json
+    ├── classification_results.json
     └── README.md
 ```
 
@@ -79,10 +80,20 @@ Open **http://127.0.0.1:8050/** in your browser (or use the address displayed in
 - Test metrics and the first three training RMSE values come from the team's regression notebooks. Training RMSE for Linear Regression (43,064.40), Ridge (43,064.40), and Lasso (43,064.41) was **calculated separately** from the cleaned dataset, reproducing each notebook's 80/20 split (`random_state=42`), feature engineering, scaling, and model settings.
 - The original Lasso settings emitted a scikit-learn convergence warning during reproduction; the numbers are retained without changing the model settings.
 - Evaluation metrics are fixed and are **not** recalculated when the user changes dashboard filters.
-- The regression ZIP did not contain exported `.pkl`/`.joblib` models or prediction outputs, so this version does not run live inference, plot predicted-vs-actual, or display feature importance
 - The baseline was Linear Regression; the best reported test RMSE was Random Forest (8,676 W)
 
-Changing the filters updates the KPI cards and charts.
+**Fault detection classification comparison (8 models & Top 5):**
+- Loaded from `dashboard/classification_results.json` (1,196,747 rows, 19 features, 80/20 stratified split, 239,350 unseen test rows)
+- 4 KPI cards summarizing the top model: **XGBoost (600t, d12, w5)** — Test F1 `0.843`, Recall `88.6%`, Precision `80.3%`, Train–Test gap `+0.081`
+- Horizontal bar chart of Test Fault F1 across all 8 models (`XGBoost 600t d12 w5`, `XGBoost 400t d12 w10`, `LightGBM`, `CatBoost`, `Random Forest`, `Decision Tree`, `Neural Network`, `Logistic Regression`)
+- Side-by-side Top 5 charts: Precision/Recall/Test F1 and Train F1 vs. Test F1 (overfitting check)
+- Full 8-model comparison table
+
+**Live Power Output Predictor:**
+- Loads `models/rf_power_model.joblib` (Random Forest regression model + fitted `StandardScaler`)
+- Allows entering custom sensor readings or clicking **Randomize Real Sample** to compare predicted vs. actual power output in Watts
+
+Changing the filters updates the operational SCADA KPI cards and charts.
 
 ## 4. Notes on interpretation
 
@@ -109,12 +120,8 @@ Commit the `dashboard/` folder to the team's existing project repository. The te
 - `Ridge.ipynb`, `Linear_Regression.ipynb`, `Lasso.ipynb`
 - `Power Prediction/README.md` (source of problem framing and hyperparameter discussion)
 
-This **does not** replace the requirement to save the selected trained model into `models/`.
-The regression ZIP included notebooks, but no serialized model, feature pipeline,
-held-out predictions, or feature-importance output. Those assets are required
-for a trustworthy live prediction or feature-importance panel.
-Classification results are not yet included: that work will be added when
-the team's classification artifacts are provided.
+`dashboard/classification_results.json` contains the reported metrics for all 8 fault-detection models (`notebooks/03_models/Fault_Classification/` and `notebooks/03_models/Classification_Comparison/Comparison_of_Classification_Models.ipynb`).
+The trained Random Forest power-prediction model is loaded from `models/rf_power_model.joblib` for live inference inside the dashboard.
 
 The regression MAE/RMSE are in Watts according to the provided regression README.
 The original operational KPI labels remain `source units` because the SCADA

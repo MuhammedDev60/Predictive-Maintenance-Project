@@ -9,25 +9,23 @@ Predictive-Maintenance-Project/
 │   ├── processed/                       # Cleaned CSVs (scada_clean.csv, events_clean.csv, features_clean.csv, dic.csv)
 │   └── data_dictionary.md               # Column meanings and units
 ├── src/
-│   └── Full Notebook.ipynb              # Complete pipeline: cleaning, EDA, regression, classification, model export
+│   └── Full_Notebook.ipynb              # Complete pipeline: cleaning, EDA, regression, classification, model export
 ├── notebooks/
 │   ├── 01_data_preparation/             # Data.ipynb & Feature_Encoding_Scaling.ipynb
 │   ├── 02_eda/                          # Statistical_EDA, Analysis_and_Visualization, 5_Key_Insights
 │   └── 03_models/
 │       ├── Power_Prediction/            # 6 individual regression notebooks
 │       ├── Regression_Comparison/       # 6-model regression comparison notebook
-│       ├── Fault_Classification/        # 3 full-dataset classification notebooks (LR, DT, RF)
-│       ├── Classification_Comparison/   # 3-model classification comparison notebook
-│       └── Classification/              # Teammate's initial classification experiments
-├── sql/                                 # SQLite schema and analysis queries
-├── models/
-│   └── rf_power_model.joblib            # Saved Random Forest regression model + scaler + feature list
+│       ├── Fault_Classification/        # 8 full-dataset classification notebooks (XGBoost, LightGBM, CatBoost, RF, DT, NN, LR)
+│       └── Classification_Comparison/   # 8-model & Top-5 classification comparison notebook
+├── sql/                                 # schema.sql & analysis_queries.sql
 ├── dashboard/
 │   ├── app.py                           # Plotly/Dash app + live power predictor
-│   ├── regression_results.json          # Regression benchmark numbers
+│   ├── regression_results.json          # Regression benchmark numbers (6 models)
+│   ├── classification_results.json      # Fault detection benchmark numbers (8 models)
 │   ├── requirements-dashboard.txt       # Dashboard dependencies
 │   └── README.md
-├── docs/                                # Project documentation
+├── docs/                                # planning/, requirements/, design/, final/
 └── README.md
 ```
 
@@ -77,14 +75,20 @@ The cleaned data is stored in a SQLite database (`wind_turbine.sqlite`) with 4 t
   - `month` and `day_of_week` were dropped so trees cannot memorize event dates.
 - **Split & Scaling:** 80/20 stratified split (`stratify=y, random_state=42`). `StandardScaler` fit on `X_train` only.
 
-| Model | Main Settings | Train Acc | Test Acc | Precision | Recall | F1-Score |
+| Model | Main Settings | Precision | Recall | Test F1 | Train F1 | Gap |
 |---|---|---:|---:|---:|---:|---:|
-| **Random Forest (Best)** | `n_estimators=50, max_depth=16, min_samples_leaf=5, class_weight={0:1, 1:10}` | 0.992 | **0.989** | **0.671** | 0.473 | **0.555** |
-| Decision Tree | `max_depth=16, min_samples_leaf=10, class_weight={0:1, 1:10}` | 0.976 | 0.973 | 0.285 | 0.618 | 0.390 |
-| Logistic Regression | `max_iter=1000, class_weight="balanced"` | 0.685 | 0.685 | 0.031 | **0.724** | 0.060 |
+| **XGBoost (600t, d12, w5) ★** | `n_estimators=600, max_depth=12, lr=0.1, scale_pos_weight=5, th=0.15` | **80.3%** | **88.6%** | **0.843** | 0.923 | **+0.081** |
+| XGBoost (400t, d12, w10) | `n_estimators=400, max_depth=12, lr=0.1, scale_pos_weight=10, th=0.30` | 79.9% | 85.9% | 0.828 | 0.920 | +0.093 |
+| LightGBM | `n_estimators=500, num_leaves=127, lr=0.05, scale_pos_weight=5` | 78.8% | 68.9% | 0.735 | 0.898 | +0.163 |
+| CatBoost | `iterations=1000, depth=8, lr=0.08, scale_pos_weight=10` | 63.4% | 76.0% | 0.692 | 0.801 | +0.110 |
+| Random Forest | `n_estimators=50, max_depth=16, class_weight={0:1, 1:10}` | 71.7% | 42.3% | 0.533 | 0.654 | +0.121 |
+| Decision Tree | `max_depth=16, class_weight={0:1, 1:10}` | 28.5% | 61.8% | 0.390 | 0.459 | +0.069 |
+| Neural Network | `Keras Sequential 128-64-32, Dropout(0.2), class_weight={0:1, 1:10}` | 31.6% | 39.1% | 0.349 | 0.362 | +0.013 |
+| Logistic Regression | `class_weight="balanced"` | 3.1% | 72.4% | 0.060 | 0.061 | +0.001 |
 
 ## 5. Dashboard Architecture (`dashboard/app.py`)
 - Built with **Plotly** and **Dash**.
 - Loads `data/processed/scada_clean.csv` once on startup for fast filtering and charts.
+- Loads `dashboard/regression_results.json` (6 regression models) and `dashboard/classification_results.json` (8 fault-detection models + Top 5 charts).
 - Loads `models/rf_power_model.joblib` once on startup for the Live Power Output Predictor.
 - Uses Dash callbacks (`@app.callback`) and `dcc.Store` to handle turbine/status filters, the "Randomize Real Sample" button, and live model inference.

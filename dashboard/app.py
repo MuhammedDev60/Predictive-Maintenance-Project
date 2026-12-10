@@ -7,14 +7,17 @@ Run from the project root: python dashboard/app.py
 from pathlib import Path
 import json
 
+import joblib
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 from dash import Dash, Input, Output, dcc, html
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = PROJECT_ROOT / "data" / "processed" / "scada_clean.csv"
+MODEL_PATH = PROJECT_ROOT / "models" / "rf_power_model.joblib"
 
 # Matches the status_types table defined in Data.ipynb.
 STATUS_NAMES = {
@@ -51,9 +54,24 @@ with REGRESSION_PATH.open(encoding="utf-8") as results_file:
     regression_report = json.load(results_file)
 regression_models = pd.DataFrame(regression_report["models"])
 
+CLASSIFICATION_PATH = Path(__file__).resolve().parent / "classification_results.json"
+with CLASSIFICATION_PATH.open(encoding="utf-8") as clf_file:
+    classification_report = json.load(clf_file)
+classification_models = pd.DataFrame(classification_report["models"]).sort_values(
+    "test_f1", ascending=False
+).reset_index(drop=True)
+classification_top5 = classification_models.head(5).copy()
+
 # Helps confirm the running app is using the updated dashboard files.
 print(f"Dashboard loaded: {Path(__file__).resolve()}")
 print(f"Regression results loaded: {REGRESSION_PATH}")
+print(f"Classification results loaded: {CLASSIFICATION_PATH}")
+
+rf_bundle = joblib.load(MODEL_PATH) if MODEL_PATH.is_file() else None
+if rf_bundle is not None:
+    print(f"Random Forest model loaded: {MODEL_PATH}")
+else:
+    print(f"Random Forest model not found at {MODEL_PATH} — live predictor disabled.")
 
 
 def regression_comparison_chart():
@@ -79,6 +97,109 @@ def regression_table():
                   f"{row.train_rmse:,.2f}" if pd.notna(row.train_rmse) and row.model in {"Linear Regression", "Ridge Regression", "Lasso Regression"} else (f"{row.train_rmse:,.0f}" if pd.notna(row.train_rmse) else "Not reported")]
         body.append(html.Tr([html.Td(v, style={"padding": "8px", "borderBottom": "1px solid #dfe7ea"})
                              for v in values]))
+    return html.Table([html.Thead(header), html.Tbody(body)], style={
+        "width": "100%", "borderCollapse": "collapse", "fontSize": "14px"
+    })
+
+
+def classification_f1_chart():
+    colors = ["#143628", "#245C44", "#3B7A5E", "#5A9279", "#7FA895", "#A6A197", "#B6B1A7", "#C8C3B9"]
+    df_plot = classification_models.iloc[::-1]
+    fig = go.Figure(go.Bar(
+        x=df_plot["test_f1"],
+        y=df_plot["model"],
+        orientation="h",
+        marker_color=colors[:len(df_plot)][::-1],
+        text=[f"{v:.3f}" for v in df_plot["test_f1"]],
+        textposition="outside",
+    ))
+    fig.update_layout(
+        title="Fault Detection Test F1-Score — All 8 Models",
+        xaxis_title="Test Fault F1-Score (239,350 unseen rows)",
+        yaxis_title="",
+        xaxis={"range": [0, 0.98]},
+        margin={"l": 180, "r": 40, "t": 50, "b": 50},
+        height=400,
+    )
+    return fig
+
+
+def classification_top5_metrics_chart():
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        name="Precision", x=classification_top5["model"], y=classification_top5["precision"],
+        marker_color="#245C44", text=[f"{v:.1%}" for v in classification_top5["precision"]],
+        textposition="outside",
+    ))
+    fig.add_trace(go.Bar(
+        name="Recall", x=classification_top5["model"], y=classification_top5["recall"],
+        marker_color="#B85D19", text=[f"{v:.1%}" for v in classification_top5["recall"]],
+        textposition="outside",
+    ))
+    fig.add_trace(go.Bar(
+        name="Test F1", x=classification_top5["model"], y=classification_top5["test_f1"],
+        marker_color="#143628", text=[f"{v:.3f}" for v in classification_top5["test_f1"]],
+        textposition="outside",
+    ))
+    fig.update_layout(
+        barmode="group",
+        title="Top 5 — Precision, Recall & Test F1",
+        yaxis_title="Score",
+        yaxis={"range": [0, 1.08]},
+        xaxis_tickangle=-18,
+        margin={"b": 90},
+        height=410,
+    )
+    return fig
+
+
+def classification_top5_overfit_chart():
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        name="Train F1", x=classification_top5["model"], y=classification_top5["train_f1"],
+        marker_color="#7FA895", text=[f"{v:.3f}" for v in classification_top5["train_f1"]],
+        textposition="outside",
+    ))
+    fig.add_trace(go.Bar(
+        name="Test F1", x=classification_top5["model"], y=classification_top5["test_f1"],
+        marker_color="#143628", text=[f"{v:.3f}" for v in classification_top5["test_f1"]],
+        textposition="outside",
+    ))
+    fig.update_layout(
+        barmode="group",
+        title="Top 5 — Train F1 vs. Test F1 (Gap)",
+        yaxis_title="F1-Score",
+        yaxis={"range": [0, 1.08]},
+        xaxis_tickangle=-18,
+        margin={"b": 90},
+        height=410,
+    )
+    return fig
+
+
+def classification_table():
+    cols = ["Rank", "Model", "Precision", "Recall", "Test F1", "Train F1", "Gap", "Threshold", "Parameters"]
+    header = html.Tr([html.Th(x, style={"textAlign": "left", "padding": "8px", "borderBottom": "2px solid #143628"})
+                      for x in cols])
+    body = []
+    for row in classification_models.itertuples():
+        is_best = row.rank == 1
+        row_style = {"backgroundColor": "#e7efea", "fontWeight": "600"} if is_best else {}
+        values = [
+            f"#{row.rank}",
+            row.model,
+            f"{row.precision:.1%}",
+            f"{row.recall:.1%}",
+            f"{row.test_f1:.3f}",
+            f"{row.train_f1:.3f}",
+            f"+{row.gap:.3f}",
+            f"{row.threshold:.2f}",
+            row.parameters,
+        ]
+        body.append(html.Tr(
+            [html.Td(v, style={"padding": "8px", "borderBottom": "1px solid #dfe7ea"}) for v in values],
+            style=row_style,
+        ))
     return html.Table([html.Thead(header), html.Tbody(body)], style={
         "width": "100%", "borderCollapse": "collapse", "fontSize": "14px"
     })
@@ -186,11 +307,120 @@ app.layout = html.Div([
                                         "padding": "12px", "borderRadius": "10px"}),
     html.P(
         "Random Forest has the lowest reported test RMSE (8,676 W), versus "
-        "43,446 W for the Linear Regression baseline. Feature-importance and "
-        "individual prediction plots require saved model or prediction artifacts "
-        "that were not included in the supplied regression ZIP.",
+        "43,446 W for the Linear Regression baseline.",
         style={"fontSize": "13px", "color": "#52636d", "marginTop": "12px"},
     ),
+    html.H2("Fault Detection — Classification Model Comparison (8 Models & Top 5)",
+            style={"marginTop": "40px"}),
+    html.P(
+        "Evaluated on all 1,196,747 Wind Farm A SCADA readings with 19 engineered features "
+        "(80/20 stratified split, 239,350 unseen test rows, 3,313 fault rows). "
+        "These evaluation metrics are fixed and are NOT recalculated when dashboard filters change.",
+    ),
+    html.Div([
+        html.Div([html.Div("Selected model (highest Test F1)"), html.H3("XGBoost (600t, d12, w5)")], style=CARD),
+        html.Div([html.Div("Best Test F1-Score"), html.H3("0.843")], style=CARD),
+        html.Div([html.Div("Recall / Precision"), html.H3("88.6% / 80.3%")], style=CARD),
+        html.Div([html.Div("Train–Test F1 Gap"), html.H3("+0.081")], style=CARD),
+    ], style={"display": "flex", "flexWrap": "wrap", "gap": "12px", "marginBottom": "16px"}),
+    dcc.Graph(id="classification-f1-chart", figure=classification_f1_chart()),
+    html.Div([
+        dcc.Graph(id="classification-top5-metrics", figure=classification_top5_metrics_chart()),
+        dcc.Graph(id="classification-top5-overfit", figure=classification_top5_overfit_chart()),
+    ], style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(420px, 1fr))",
+              "gap": "16px", "marginTop": "12px"}),
+    html.H3("Classification Model Comparison Table (All 8 Models — Top 5 Highlighted in Charts)"),
+    html.Div(classification_table(), style={"overflowX": "auto", "backgroundColor": "white",
+                                            "padding": "12px", "borderRadius": "10px"}),
+    html.P(
+        "XGBoost (600t, d12, w5) leads all 8 models with 0.843 Test F1, 88.6% recall, 80.3% precision, "
+        "and the smallest generalization gap (+0.081) among the Top 5 models.",
+        style={"fontSize": "13px", "color": "#52636d", "marginTop": "12px"},
+    ),
+    html.Div([
+        html.H2("Live Power Output Predictor (Random Forest)", style={"margin": "0"}),
+        html.Button(
+            "Randomize Real Sample",
+            id="randomize-btn",
+            n_clicks=0,
+            style={
+                "backgroundColor": "#0b5ed7", "color": "#ffffff", "border": "none",
+                "padding": "10px 16px", "borderRadius": "8px", "cursor": "pointer",
+                "fontSize": "14px", "fontWeight": "600",
+            },
+        ),
+    ], style={"display": "flex", "alignItems": "center", "justifyContent": "space-between",
+              "flexWrap": "wrap", "gap": "12px", "marginTop": "35px", "marginBottom": "8px"}),
+    html.P(
+        "Enter your own sensor readings or click 'Randomize Real Sample' to pull a random row "
+        "from scada_clean.csv and compare the Random Forest prediction against the actual power output."
+    ),
+    html.Div([
+        html.Div([
+            html.Div([
+                html.Label("Wind Speed"),
+                dcc.Input(id="pred-wind-speed", type="number", value=8.5, step="any",
+                          style={"width": "100%", "padding": "6px"}),
+            ]),
+            html.Div([
+                html.Label("Ambient Temp"),
+                dcc.Input(id="pred-ambient-temp", type="number", value=18.0, step="any",
+                          style={"width": "100%", "padding": "6px"}),
+            ]),
+            html.Div([
+                html.Label("Wind Direction (°)"),
+                dcc.Input(id="pred-wind-dir", type="number", value=180.0, min=0, max=360, step="any",
+                          style={"width": "100%", "padding": "6px"}),
+            ]),
+            html.Div([
+                html.Label("Gearbox Temp"),
+                dcc.Input(id="pred-gearbox-temp", type="number", value=55.0, step="any",
+                          style={"width": "100%", "padding": "6px"}),
+            ]),
+            html.Div([
+                html.Label("Nacelle Temp"),
+                dcc.Input(id="pred-nacelle-temp", type="number", value=30.0, step="any",
+                          style={"width": "100%", "padding": "6px"}),
+            ]),
+            html.Div([
+                html.Label("Turbine Status"),
+                dcc.Dropdown(
+                    id="pred-status",
+                    options=[{"label": s, "value": s} for s in statuses],
+                    value="Normal", clearable=False,
+                ),
+            ]),
+            html.Div([
+                html.Label("Hour (0–23)"),
+                dcc.Input(id="pred-hour", type="number", value=12, min=0, max=23, step=1,
+                          style={"width": "100%", "padding": "6px"}),
+            ]),
+            html.Div([
+                html.Label("Month (1–12)"),
+                dcc.Input(id="pred-month", type="number", value=6, min=1, max=12, step=1,
+                          style={"width": "100%", "padding": "6px"}),
+            ]),
+            html.Div([
+                html.Label("Day of Week (0=Mon, 6=Sun)"),
+                dcc.Input(id="pred-dow", type="number", value=2, min=0, max=6, step=1,
+                          style={"width": "100%", "padding": "6px"}),
+            ]),
+        ], style={
+            "display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(170px, 1fr))",
+            "gap": "14px", "flex": "3", "minWidth": "300px",
+        }),
+        html.Div([
+            dcc.Store(id="randomized-sample"),
+            html.Div("Predicted Power Output", style={"fontSize": "14px", "color": "#52636d"}),
+            html.H2(id="predicted-power-output", style={"margin": "10px 0 6px", "color": "#0b5ed7"}),
+            html.Div(id="prediction-note", style={"fontSize": "12px", "color": "#52636d"}),
+            html.Div(id="actual-sample-note", style={"fontSize": "13px", "color": "#146c43",
+                                                     "fontWeight": "600", "marginTop": "8px"}),
+        ], style={**CARD, "flex": "1", "minWidth": "240px", "alignSelf": "center"}),
+    ], style={
+        "display": "flex", "flexWrap": "wrap", "gap": "20px", "backgroundColor": "#ffffff",
+        "padding": "20px", "borderRadius": "10px", "boxShadow": "0 1px 5px #d9e4e6",
+    }),
 ], style={
     "backgroundColor": "#f2f6f7", "padding": "24px", "minHeight": "100vh",
     "fontFamily": "Arial, sans-serif", "color": "#18323b",
@@ -283,6 +513,102 @@ def update_dashboard(selected_assets, start_date, end_date, selected_statuses, s
         f"{filtered['gearbox_temp'].mean():,.2f}",
         trend, asset_chart, status_chart, wind_chart, "",
     )
+
+
+@app.callback(
+    Output("pred-wind-speed", "value"),
+    Output("pred-ambient-temp", "value"),
+    Output("pred-wind-dir", "value"),
+    Output("pred-gearbox-temp", "value"),
+    Output("pred-nacelle-temp", "value"),
+    Output("pred-status", "value"),
+    Output("pred-hour", "value"),
+    Output("pred-month", "value"),
+    Output("pred-dow", "value"),
+    Output("randomized-sample", "data"),
+    Input("randomize-btn", "n_clicks"),
+    prevent_initial_call=True,
+)
+def randomize_sample(_n_clicks):
+    sample = data.sample(1).iloc[0]
+    ts = sample["time_stamp"]
+    vals = [
+        round(float(sample["wind_speed"]), 2),
+        round(float(sample["ambient_temp"]), 1),
+        round(float(sample["wind_direction"]), 1),
+        round(float(sample["gearbox_temp"]), 1),
+        round(float(sample["nacelle_temp"]), 1),
+        sample["status_name"],
+        int(ts.hour),
+        int(ts.month),
+        int(ts.dayofweek),
+    ]
+    actual_label = f"Actual (Turbine {int(sample['asset_id'])}, {ts.strftime('%Y-%m-%d %H:%M')}): {sample['power_output']:,.0f} W"
+    return (*vals, {"vals": vals, "actual": float(sample["power_output"]), "label": actual_label})
+
+
+@app.callback(
+    Output("predicted-power-output", "children"),
+    Output("prediction-note", "children"),
+    Output("actual-sample-note", "children"),
+    Input("pred-wind-speed", "value"),
+    Input("pred-ambient-temp", "value"),
+    Input("pred-wind-dir", "value"),
+    Input("pred-gearbox-temp", "value"),
+    Input("pred-nacelle-temp", "value"),
+    Input("pred-status", "value"),
+    Input("pred-hour", "value"),
+    Input("pred-month", "value"),
+    Input("pred-dow", "value"),
+    Input("randomized-sample", "data"),
+)
+def predict_power(wind_speed, ambient_temp, wind_dir, gearbox_temp, nacelle_temp,
+                  status_name, hour, month, day_of_week, rand_data):
+    if rf_bundle is None:
+        return "Model not found", "Run Random_Forest.ipynb to save models/rf_power_model.joblib.", ""
+    inputs = [wind_speed, ambient_temp, wind_dir, gearbox_temp, nacelle_temp, hour, month, day_of_week]
+    if any(v is None for v in inputs):
+        return "—", "Fill in all input fields to predict.", ""
+
+    row = {col: 0.0 for col in rf_bundle["feature_cols"]}
+    row["wind_speed"] = float(wind_speed)
+    row["ambient_temp"] = float(ambient_temp)
+    row["wind_direction"] = float(wind_dir)
+    row["gearbox_temp"] = float(gearbox_temp)
+    row["nacelle_temp"] = float(nacelle_temp)
+    row["hour"] = int(hour)
+    row["month"] = int(month)
+    row["day_of_week"] = int(day_of_week)
+    row["temp_diff"] = float(gearbox_temp) - float(ambient_temp)
+    row["nacelle_temp_diff"] = float(nacelle_temp) - float(ambient_temp)
+    row["wind_dir_sin"] = float(np.sin(np.deg2rad(float(wind_dir))))
+    row["wind_dir_cos"] = float(np.cos(np.deg2rad(float(wind_dir))))
+
+    status_col = f"status_name_{status_name}"
+    if status_col in row:
+        row[status_col] = 1
+
+    X_input = pd.DataFrame([row])[rf_bundle["feature_cols"]]
+    num_cols = rf_bundle["num_cols"]
+    X_input[num_cols] = rf_bundle["scaler"].transform(X_input[num_cols])
+
+    pred = float(rf_bundle["model"].predict(X_input)[0])
+
+    current_vals = [
+        round(float(wind_speed), 2), round(float(ambient_temp), 1), round(float(wind_dir), 1),
+        round(float(gearbox_temp), 1), round(float(nacelle_temp), 1),
+        status_name, int(hour), int(month), int(day_of_week),
+    ]
+    actual_note = ""
+    if rand_data and rand_data.get("vals") == current_vals:
+        actual = float(rand_data["actual"])
+        diff = abs(pred - actual)
+        actual_note = [
+            html.Div(rand_data["label"]),
+            html.Div(f"Difference: {diff:,.0f} W"),
+        ]
+
+    return f"{pred:,.0f} W", f"Status: {status_name} | Temp diff: {row['temp_diff']:.1f}", actual_note
 
 
 if __name__ == "__main__":
